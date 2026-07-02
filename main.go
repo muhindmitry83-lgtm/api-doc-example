@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	_ "api-doc-example/docs"
 
 	"api-doc-example/internal/handlers"
 
@@ -10,6 +11,19 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	httpSwagger "github.com/swaggo/http-swagger/v2"
 )
+
+// @title           Todo API
+// @version         1.0
+// @description     REST API для управления пользователями и задачами.
+// @termsOfService  http://localhost:8080
+//
+// @contact.name   Dmitry
+// @contact.email  muhindmitry83@gmail.com
+//
+// @license.name MIT
+//
+// @host      localhost:8080
+// @BasePath  /api/v1
 
 func main() {
 	r := chi.NewRouter()

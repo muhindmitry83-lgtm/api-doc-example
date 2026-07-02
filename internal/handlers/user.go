@@ -13,6 +13,19 @@ import (
 	"api-doc-example/internal/models"
 )
 
+func writeJSON(w http.ResponseWriter, status int, data interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(data)
+}
+
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, models.ErrorResponse{
+		Error:   code,
+		Message: message,
+	})
+}
+
 type UserHandler struct {
 	mu     sync.RWMutex
 	users  map[int]models.User
@@ -26,6 +39,14 @@ func NewUserHandler() *UserHandler {
 	}
 }
 
+// ListUsers godoc
+//
+// @Summary      Получить список пользователей
+// @Description  Возвращает список всех пользователей
+// @Tags         users
+// @Produce      json
+// @Success      200 {object} models.SuccessResponse
+// @Router       /api/v1/users [get]
 func (h *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -43,11 +64,24 @@ func (h *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// GetUser godoc
+//
+// @Summary      Получить пользователя
+// @Description  Возвращает пользователя по идентификатору
+// @Tags         users
+// @Produce      json
+// @Param        id path int true "ID пользователя"
+// @Success      200 {object} models.SuccessResponse
+// @Failure      400 {object} models.ErrorResponse
+// @Failure      404 {object} models.ErrorResponse
+// @Router       /api/v1/users/{id} [get]
 func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		http.Error(w, "Неверный ID", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest,
+	"INVALID_ID",
+	"Неверный идентификатор пользователя")
 		return
 	}
 
@@ -56,7 +90,9 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 	h.mu.RUnlock()
 
 	if !exists {
-		http.Error(w, "Пользователь не найден", http.StatusNotFound)
+		writeError(w, http.StatusNotFound,
+	"USER_NOT_FOUND",
+	"Пользователь не найден")
 		return
 	}
 
@@ -68,10 +104,24 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// CreateUser godoc
+//
+// @Summary      Создать пользователя
+// @Description  Создает нового пользователя
+// @Tags         users
+// @Accept       json
+// @Produce      json
+// @Param        request body models.CreateUserRequest true "Новый пользователь"
+// @Success      201 {object} models.SuccessResponse
+// @Failure      400 {object} models.ErrorResponse
+// @Router       /api/v1/users [post]
 func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var req models.CreateUserRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Невалидный запрос", http.StatusBadRequest)
+	writeError(w,
+		http.StatusBadRequest,
+		"INVALID_REQUEST",
+		"Некорректное тело запроса")
 		return
 	}
 
@@ -96,17 +146,35 @@ func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// UpdateUser godoc
+//
+// @Summary      Обновить пользователя
+// @Description  Обновляет пользователя по ID
+// @Tags         users
+// @Accept       json
+// @Produce      json
+// @Param        id path int true "ID пользователя"
+// @Param        request body models.UpdateUserRequest true "Данные пользователя"
+// @Success      200 {object} models.SuccessResponse
+// @Failure      400 {object} models.ErrorResponse
+// @Failure      404 {object} models.ErrorResponse
+// @Router       /api/v1/users/{id} [put]
 func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		http.Error(w, "Неверный ID", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest,
+	"INVALID_ID",
+	"Неверный идентификатор пользователя")
 		return
 	}
 
 	var req models.UpdateUserRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Невалидный запрос", http.StatusBadRequest)
+	writeError(w,
+		http.StatusBadRequest,
+		"INVALID_REQUEST",
+		"Некорректное тело запроса")
 		return
 	}
 
@@ -115,7 +183,9 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 
 	user, exists := h.users[id]
 	if !exists {
-		http.Error(w, "Пользователь не найден", http.StatusNotFound)
+		writeError(w, http.StatusNotFound,
+	"USER_NOT_FOUND",
+	"Пользователь не найден")
 		return
 	}
 
@@ -136,11 +206,24 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// DeleteUser godoc
+//
+// @Summary      Удалить пользователя
+// @Description  Удаляет пользователя по ID
+// @Tags         users
+// @Produce      json
+// @Param        id path int true "ID пользователя"
+// @Success      204
+// @Failure      400 {object} models.ErrorResponse
+// @Failure      404 {object} models.ErrorResponse
+// @Router       /api/v1/users/{id} [delete]
 func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		http.Error(w, "Неверный ID", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest,
+	"INVALID_ID",
+	"Неверный идентификатор пользователя")
 		return
 	}
 
@@ -148,7 +231,9 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	defer h.mu.Unlock()
 
 	if _, exists := h.users[id]; !exists {
-		http.Error(w, "Пользователь не найден", http.StatusNotFound)
+		writeError(w, http.StatusNotFound,
+	"USER_NOT_FOUND",
+	"Пользователь не найден")
 		return
 	}
 
